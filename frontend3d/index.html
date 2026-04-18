@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAMBA Transit Pod Simulator — 3D Mumbai</title>
+    <meta name="description" content="Real-time 3D simulation of autonomous transit pods on a real Mumbai map">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-glass: rgba(12, 14, 28, 0.82);
+            --border-glass: rgba(80, 130, 255, 0.12);
+            --border-glow: rgba(80, 130, 255, 0.35);
+            --accent: #4d8bff;
+            --accent-glow: #6ba1ff;
+            --accent-dim: #2a5cbf;
+            --text-primary: #e8ecf4;
+            --text-secondary: #8892a8;
+            --text-muted: #5a6478;
+            --green: #34d399;
+            --orange: #fb923c;
+            --red: #f87171;
+            --purple: #a78bfa;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+            --radius: 14px;
+            --shadow: 0 8px 40px rgba(0,0,0,0.55), 0 0 60px rgba(40,80,255,0.04);
+        }
+
+        body {
+            overflow: hidden;
+            font-family: var(--font-sans);
+            background: #030308;
+            color: var(--text-primary);
+        }
+
+        #canvas {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            position: fixed;
+            top: 0; left: 0;
+        }
+
+        .glass {
+            background: var(--bg-glass);
+            backdrop-filter: blur(24px) saturate(1.5);
+            -webkit-backdrop-filter: blur(24px) saturate(1.5);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        /* ─── Stats Panel ─── */
+        #ui-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            padding: 22px 26px;
+            min-width: 260px;
+        }
+
+        #ui-panel .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .logo {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 14px; color: #fff;
+            box-shadow: 0 0 20px rgba(77, 139, 255, 0.3);
+        }
+
+        #ui-panel h2 {
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            background: linear-gradient(to right, var(--text-primary), var(--accent-glow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .stat-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 10px 12px;
+            transition: border-color 0.3s;
+        }
+
+        .stat-card:hover { border-color: var(--border-glow); }
+
+        .stat-card .label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-card .value {
+            font-size: 18px;
+            font-weight: 600;
+            font-family: var(--font-mono);
+            color: var(--text-primary);
+        }
+
+        .stat-card .value.accent { color: var(--accent); }
+        .stat-card .value.green { color: var(--green); }
+
+        #states-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .state-chip {
+            font-size: 10px;
+            font-family: var(--font-mono);
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: var(--text-secondary);
+        }
+
+        /* ─── Dropzone ─── */
+        #dropzone {
+            margin-top: 14px;
+            padding: 18px 14px;
+            border: 2px dashed rgba(77,139,255,0.2);
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 12px;
+            color: var(--text-muted);
+            background: rgba(77,139,255,0.02);
+        }
+
+        #dropzone:hover {
+            border-color: var(--accent);
+            background: rgba(77,139,255,0.08);
+            color: var(--text-secondary);
+        }
+
+        #dropzone.dragover {
+            border-color: var(--accent-glow);
+            background: rgba(77,139,255,0.15);
+            box-shadow: 0 0 30px rgba(77,139,255,0.1);
+        }
+
+        #dropzone .drop-icon { font-size: 22px; margin-bottom: 4px; opacity: 0.6; }
+
+        input[type="file"] { display: none; }
+
+        /* ─── Legend ─── */
+        #legend-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            padding: 18px 22px;
+            min-width: 165px;
+        }
+
+        #legend-panel h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-muted);
+            margin-bottom: 13px;
+            font-weight: 500;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .legend-dot {
+            width: 11px; height: 11px;
+            border-radius: 3px;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .legend-dot::after {
+            content: '';
+            display: block;
+            width: 100%; height: 100%;
+            border-radius: 2px;
+            background: currentColor;
+            opacity: 0.9;
+        }
+
+        /* ─── Pod Info ─── */
+        #pod-info-panel {
+            position: fixed;
+            top: 20px;
+            right: 210px;
+            z-index: 100;
+            padding: 18px 22px;
+            min-width: 220px;
+            opacity: 0;
+            transform: translateX(20px);
+            pointer-events: none;
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #pod-info-panel.visible {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+
+        #pod-info-panel h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            font-size: 12px;
+        }
+
+        .info-row:last-child { border-bottom: none; }
+        .info-row .info-label { color: var(--text-muted); }
+        .info-row .info-value { color: var(--text-primary); font-family: var(--font-mono); font-weight: 500; font-size: 11px; max-width: 130px; text-align: right; }
+
+        /* ─── Controls Bar ─── */
+        #controls-bar {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            padding: 14px 28px;
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .ctrl-btn {
+            padding: 9px 18px;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 12px;
+            font-family: var(--font-sans);
+            font-weight: 500;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .ctrl-btn:hover {
+            background: rgba(77,139,255,0.15);
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .ctrl-btn.active {
+            background: rgba(77,139,255,0.2);
+            border-color: var(--accent);
+            color: var(--accent-glow);
+            box-shadow: 0 0 12px rgba(77,139,255,0.15);
+        }
+
+        .ctrl-btn.play-btn {
+            background: linear-gradient(135deg, var(--accent-dim), var(--accent));
+            border: none;
+            padding: 9px 22px;
+            font-weight: 600;
+            box-shadow: 0 0 20px rgba(77,139,255,0.2);
+        }
+
+        .ctrl-btn.play-btn:hover { box-shadow: 0 0 30px rgba(77,139,255,0.35); }
+
+        .ctrl-group { display: flex; gap: 4px; }
+
+        .ctrl-group .ctrl-btn {
+            min-width: 44px;
+            padding: 8px 10px;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 11px;
+        }
+
+        .divider {
+            width: 1px;
+            height: 28px;
+            background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.1), transparent);
+        }
+
+        #timeline {
+            width: 180px; height: 4px;
+            cursor: pointer;
+            accent-color: var(--accent);
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255,255,255,0.08);
+            border-radius: 2px;
+            outline: none;
+        }
+
+        #timeline::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 10px rgba(77,139,255,0.4);
+            cursor: pointer;
+        }
+
+        /* ─── Minimap ─── */
+        #minimap-container {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            z-index: 100;
+            padding: 10px;
+            width: 175px;
+            height: 175px;
+        }
+
+        #minimap-container h4 {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        #minimap {
+            width: 100%;
+            height: calc(100% - 20px);
+            border-radius: 8px;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        /* ─── File Info ─── */
+        #file-info {
+            position: fixed;
+            bottom: 80px;
+            left: 20px;
+            z-index: 100;
+            padding: 10px 16px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        #file-info .filename {
+            color: var(--accent);
+            font-weight: 500;
+            font-family: var(--font-mono);
+        }
+
+        /* ─── Map Loading ─── */
+        #loading-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            padding: 20px 32px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-align: center;
+            transition: opacity 0.5s;
+        }
+
+        #loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+        .loading-spinner {
+            width: 28px; height: 28px;
+            border: 3px solid rgba(77,139,255,0.15);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ─── Attribution ─── */
+        #map-attribution {
+            position: fixed;
+            bottom: 4px;
+            right: 4px;
+            z-index: 90;
+            font-size: 9px;
+            color: rgba(255,255,255,0.25);
+            padding: 2px 6px;
+        }
+
+        #map-attribution a { color: rgba(255,255,255,0.35); text-decoration: none; }
+
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-in { animation: fade-in-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <!-- Loading -->
+    <div id="loading-overlay" class="glass">
+        <div class="loading-spinner"></div>
+        Loading Mumbai map tiles...
+    </div>
+
+    <!-- Stats Panel -->
+    <div id="ui-panel" class="glass animate-in">
+        <div class="panel-title">
+            <div class="logo">M</div>
+            <h2>MAMBA · Mumbai</h2>
+        </div>
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="label">Time</div>
+                <div class="value accent" id="stat-time">0.0s</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Pods</div>
+                <div class="value" id="stat-pods">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Status</div>
+                <div class="value green" id="stat-status">Ready</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Frame</div>
+                <div class="value" id="stat-frame">0/0</div>
+            </div>
+        </div>
+        <div id="states-bar"></div>
+        <div id="dropzone">
+            <div class="drop-icon">📂</div>
+            Drop JSON or click to browse
+        </div>
+        <input type="file" id="jsonFile" accept=".json">
+    </div>
+
+    <!-- Legend -->
+    <div id="legend-panel" class="glass animate-in" style="animation-delay:0.1s;">
+        <h3>Pod States</h3>
+        <div class="legend-item"><div class="legend-dot" style="color:#6b7280;"></div> Idle</div>
+        <div class="legend-item"><div class="legend-dot" style="color:#4d8bff;"></div> Moving</div>
+        <div class="legend-item"><div class="legend-dot" style="color:#34d399;"></div> Platoon</div>
+        <div class="legend-item"><div class="legend-dot" style="color:#fb923c;"></div> Charging</div>
+        <div class="legend-item"><div class="legend-dot" style="color:#f87171;"></div> Error</div>
+        <div class="legend-item"><div class="legend-dot" style="color:#a78bfa;"></div> Reached</div>
+    </div>
+
+    <!-- Pod Info -->
+    <div id="pod-info-panel" class="glass">
+        <h3>Selected Pod</h3>
+        <div class="info-row"><span class="info-label">ID</span><span class="info-value" id="info-id">—</span></div>
+        <div class="info-row"><span class="info-label">State</span><span class="info-value" id="info-state">—</span></div>
+        <div class="info-row"><span class="info-label">Substate</span><span class="info-value" id="info-substate">—</span></div>
+        <div class="info-row"><span class="info-label">Road</span><span class="info-value" id="info-road">—</span></div>
+        <div class="info-row"><span class="info-label">Distance</span><span class="info-value" id="info-dist">—</span></div>
+        <div class="info-row"><span class="info-label">Highway</span><span class="info-value" id="info-highway">—</span></div>
+    </div>
+
+    <!-- Controls Bar -->
+    <div id="controls-bar" class="glass animate-in" style="animation-delay:0.2s;">
+        <button class="ctrl-btn play-btn" id="playPauseBtn">▶ Play</button>
+        <button class="ctrl-btn" id="resetBtn">↺ Reset</button>
+        <div class="divider"></div>
+        <div class="ctrl-group" id="speed-group">
+            <button class="ctrl-btn" data-speed="0.5">0.5×</button>
+            <button class="ctrl-btn active" data-speed="1">1×</button>
+            <button class="ctrl-btn" data-speed="2">2×</button>
+            <button class="ctrl-btn" data-speed="5">5×</button>
+        </div>
+        <div class="divider"></div>
+        <input type="range" id="timeline" min="0" max="59" value="0">
+        <div class="divider"></div>
+        <div class="ctrl-group" id="view-group">
+            <button class="ctrl-btn" data-view="top">Top</button>
+            <button class="ctrl-btn active" data-view="iso">Iso</button>
+            <button class="ctrl-btn" data-view="street">Street</button>
+            <button class="ctrl-btn" data-view="free">Free</button>
+        </div>
+        <button class="ctrl-btn" id="centerBtn" title="Center on pods">⊙</button>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap-container" class="glass animate-in" style="animation-delay:0.3s;">
+        <h4>Overview</h4>
+        <canvas id="minimap"></canvas>
+    </div>
+
+    <!-- File Info -->
+    <div id="file-info" class="glass animate-in" style="animation-delay:0.15s;">
+        <span class="filename" id="fileInfoText">No file loaded</span>
+        <div style="margin-top:3px;font-size:10px;">Drag JSON to load simulation</div>
+    </div>
+
+    <!-- Attribution -->
+    <div id="map-attribution">
+        Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · <a href="https://carto.com/attributions" target="_blank">CARTO</a>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="script.js"></script>
+</body>
+</html>

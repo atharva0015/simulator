@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transit Pod Simulator - 2D Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div id="map"></div>
+
+    <div id="controls">
+        <div class="control-group">
+            <button id="playPauseBtn" class="btn btn-primary">Play</button>
+            <button id="resetBtn" class="btn">Reset</button>
+        </div>
+
+        <div class="control-group">
+            <label>Speed:</label>
+            <div class="speed-btns">
+                <button data-speed="0.25">0.25x</button>
+                <button data-speed="0.5">0.5x</button>
+                <button data-speed="1" class="active">1x</button>
+                <button data-speed="2">2x</button>
+                <button data-speed="5">5x</button>
+                <button data-speed="10">10x</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Timeline:</label>
+            <input type="range" id="timeline" min="0" max="0" value="0">
+            <span id="timelineValue">0/0</span>
+            <button id="bookmarkBtn" class="btn btn-small">Bookmark</button>
+        </div>
+    </div>
+
+    <div id="visualControls">
+        <button id="trailBtn" class="viz-btn" title="Toggle Trail Effect">Trail</button>
+        <button id="vectorBtn" class="viz-btn" title="Toggle Speed Vectors">Vectors</button>
+        <button id="heatmapBtn" class="viz-btn" title="Toggle Heatmap">Heatmap</button>
+        <button id="minimapBtn" class="viz-btn" title="Toggle Mini-map">Mini-map</button>
+    </div>
+
+    <div id="stats">
+        <h3>Transit Pod Simulator</h3>
+        <div class="stat-row">
+            <span>Time:</span>
+            <span id="time">0.0s</span>
+        </div>
+        <div class="stat-row">
+            <span>Pods:</span>
+            <span id="count">0</span>
+        </div>
+        <div class="stat-row">
+            <span>Status:</span>
+            <span id="status">Stopped</span>
+        </div>
+        <div class="stat-row">
+            <span>States:</span>
+            <span id="states">None</span>
+        </div>
+        <div id="podList" class="pod-list"></div>
+        <div id="bookmarkSection" class="bookmark-section">
+            <h4>Bookmarks</h4>
+            <div id="bookmarkList" class="bookmark-list"></div>
+        </div>
+    </div>
+
+    <div id="analytics">
+        <h3>Analytics</h3>
+        <div id="analyticsContent" class="analytics-content"></div>
+    </div>
+
+    <div id="dropzone">
+        <div class="dropzone-content">
+            <div class="drop-icon">+</div>
+            <div>Drop JSON file here or click to browse</div>
+            <div id="fileName" class="file-name"></div>
+            <div id="fileInfo" class="file-info"></div>
+        </div>
+        <input type="file" id="jsonFile" accept=".json">
+    </div>
+
+    <div id="legend">
+        <h4>Pod States</h4>
+        <div class="legend-item">
+            <span class="dot user"></span> LEAD (User)
+        </div>
+        <div class="legend-item">
+            <span class="dot idle"></span> IDLE
+        </div>
+        <div class="legend-item">
+            <span class="dot moving"></span> MOVING
+        </div>
+        <div class="legend-item">
+            <span class="dot platoon"></span> PLATOON
+        </div>
+        <div class="legend-item">
+            <span class="dot reached"></span> REACHED
+        </div>
+        <div class="legend-item">
+            <span class="dot charging"></span> CHARGING
+        </div>
+    </div>
+
+    <div id="minimap"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

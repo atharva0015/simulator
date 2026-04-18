@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autonomous Transit Pod Simulator</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div id="controls">
+        <div class="control-row">
+            <button id="playPauseBtn">Pause</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+        <div class="control-row">
+            <label>Speed:</label>
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="5">5x</button>
+        </div>
+        <div class="control-row">
+            <input type="range" id="timeline" min="0" max="29" value="0">
+        </div>
+    </div>
+    
+    <div id="stats">
+        <div id="timestamp">Time: 1.0s</div>
+        <div id="podCount">Pods: 2</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
